@@ -126,15 +126,22 @@ export class SeleneEngine {
   #resizeBuffer(w,h){
     const ratio=this.#resolution.ratio(w,h,globalThis.devicePixelRatio||1);
     const changed=Math.abs(ratio-this.#ratio)>.005, resized=w!==this.#size[0]||h!==this.#size[1];
-    if(changed||resized){
-      if(changed){this.#renderer.setPixelRatio(ratio);this.#ratio=ratio;}
-      this.#renderer.setSize(w,h,false);this.#size=[w,h];
+    if(!changed&&!resized)return false;
+    // Three.js setPixelRatio() internally resizes its canvas. Set dimensions
+    // and DPR together when supported, avoiding redundant buffer reallocations.
+    if(typeof this.#renderer.setDrawingBufferSize==='function'){
+      this.#renderer.setDrawingBufferSize(w,h,ratio);
+    }else{
+      if(changed)this.#renderer.setPixelRatio(ratio);
+      if(resized)this.#renderer.setSize(w,h,false);
     }
+    this.#ratio=ratio;this.#size=[w,h];return true;
   }
   #onResize(){
     if(this.#disposed)return;const w=this.#container.clientWidth,h=this.#container.clientHeight;
     if(!w||!h){this.#cancelFrame();this.#resetTiming();return;}
-    this.#resizeBuffer(w,h);this.#orbit.resize(w,h);this.invalidate();
+    if(this.#resizeBuffer(w,h)){this.#orbit.resize(w,h);this.invalidate();}
+    else if(this.#dirty)this.#schedule();
   }
   #canRender(){return !!(!this.#disposed&&!this.#paused&&!this.#lost&&!document.hidden&&this.#current&&this.#container.clientWidth&&this.#container.clientHeight);}
   #cancelFrame(){if(this.#raf){cancelAnimationFrame(this.#raf);this.#raf=0;}}
@@ -154,10 +161,7 @@ export class SeleneEngine {
         this.#dirty=false;
         const before=performance.now();
         this.#renderer.render(c.world,this.#orbit.camera);this.#lastDraw=t;
-        if(this.#resolution.observe(t,performance.now()-before)){
-          this.#resizeBuffer(this.#container.clientWidth,this.#container.clientHeight);
-          this.invalidate();
-        }
+        if(this.#resolution.observe(t,performance.now()-before)&&this.#resizeBuffer(this.#container.clientWidth,this.#container.clientHeight))this.invalidate();
       }
     }catch(error){this.#paused=true;this.#emit('error',error);return;}
     if(animated)this.#schedule();else this.#lastFrame=0;

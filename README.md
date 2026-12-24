@@ -1,4 +1,4 @@
-# Selene 3D Engine · v0.2.0
+# Selene 3D Engine · v0.2.1
 
 一个建立在 Three.js 之上的轻量级场景运行框架。仓库：https://github.com/soso454u/Selene-3D-EngineThree.js 负责渲染；Selene 负责场景注册、生命周期、资源引用、镜头、交互与可验证的状态。
 
@@ -154,6 +154,10 @@ engine.registerType('land', async ctx => {
 ```
 
 自然扩展的通用构建 API 已存在；示例包含四个连续地块，但尚未加入可交互的金币开垦、持久化存档或无限流式地形系统。
+
+## 性能优化参考
+
+维护者的优先级与参考仓库见 [docs/PERFORMANCE.md](docs/PERFORMANCE.md)。
 
 ## 路线
 

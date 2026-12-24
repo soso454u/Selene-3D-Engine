@@ -53,14 +53,14 @@ function harness(){
   const frames=new Map();let id=0;
   globalThis.requestAnimationFrame=fn=>{frames.set(++id,fn);return id;};
   globalThis.cancelAnimationFrame=id=>frames.delete(id);
-  globalThis.ResizeObserver=class {constructor(fn){this.fn=fn;} observe(){} disconnect(){this.disconnected=true;}};
-  const canvas=new Canvas(),renderer={domElement:canvas,renders:0,disposed:0,setSize(){},setPixelRatio(){},render(){this.renders++;},clear(){},dispose(){this.disposed++;}};
+  let observeResize;globalThis.ResizeObserver=class {constructor(fn){observeResize=fn;} observe(){} disconnect(){this.disconnected=true;}};
+  const canvas=new Canvas(),renderer={domElement:canvas,renders:0,disposed:0,bufferResizes:0,setDrawingBufferSize(){this.bufferResizes++;},setSize(){throw new Error('unexpected redundant resize');},setPixelRatio(){throw new Error('unexpected redundant DPR change');},render(){this.renders++;},clear(){},dispose(){this.disposed++;}};
   const container={clientWidth:600,clientHeight:500,append(){}};
   const engine=new SeleneEngine({container,THREE:T,createRenderer:()=>renderer});
   let disposalCount=0;
   engine.registerType('box',ctx=>{const geo=ctx.scope.own(new T.BoxGeometry());const mat=ctx.scope.own(new T.MeshBasicMaterial());geo.addEventListener('dispose',()=>disposalCount++);return new T.Mesh(geo,mat);});
   let time=100;const flush=()=>{time+=34;const list=[...frames.values()];frames.clear();for(const fn of list)fn(time);};
-  return {engine,renderer,canvas,frames,flush,get disposedGeos(){return disposalCount;}};
+  return {engine,renderer,canvas,frames,flush,container,resize:()=>observeResize(),get disposedGeos(){return disposalCount;}};
 }
 test('engine renders static scenes on demand, pauses, switches and disposes exactly once',async()=>{
   const h=harness(),e=h.engine;
@@ -104,4 +104,13 @@ test('animation loop is opt-in per scene and hidden/paused stops it',async()=>{
   e.setAnimation(true);h.flush();e.pause();assert.equal(h.frames.size,0);
   e.resume();h.flush();assert.equal(h.frames.size,1);
   e.dispose();assert.equal(h.frames.size,0);
+});
+
+test('identical resize notifications do not render or reallocate canvas buffers',async()=>{
+  const h=harness(),e=h.engine;
+  assert.equal(h.renderer.bufferResizes,1);await e.loadScene(definition());h.flush();
+  for(let i=0;i<8;i++)h.resize();
+  assert.equal(h.frames.size,0);assert.equal(h.renderer.bufferResizes,1);
+  h.container.clientWidth=500;h.resize();h.resize();assert.equal(h.renderer.bufferResizes,2);
+  h.flush();assert.equal(h.renderer.renders,2);e.dispose();
 });

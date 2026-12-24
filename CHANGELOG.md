@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.1
+
+- Avoid duplicate WebGL drawing-buffer reallocations and redundant ResizeObserver renders.
+- Add focused performance reference and mobile-device regression criteria.
+
 ## 0.2.0
 
 - Deterministic continuous height fields with matching chunk boundary normals, texture coordinates and paint masks.
