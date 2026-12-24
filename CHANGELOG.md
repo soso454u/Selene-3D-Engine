@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.2
+
+- Prepare watercolor sprites, cutout edges and texture sizes offline. Keep the source paintings and ship ready-to-use WebP files. Only rebuilding artwork requires Sharp.
+- Select files by object and quality before download, share individual textures across scenes and replace four-way canvas duplication with mirrored sampling. Adjust meadow foliage tint and cutout edges.
+- Add asset regressions and a standalone WebGL camera, idle and disposal check. Record local Chrome results and remaining device checks in docs/PERFORMANCE.md.
+- Preserve SSF v1 and the public engine API. No new runtime dependencies.
+
 ## 0.2.1
 
 - Avoid duplicate WebGL drawing-buffer reallocations and redundant ResizeObserver renders.

@@ -1,4 +1,4 @@
-# Selene 3D Engine · v0.2.1
+# Selene 3D Engine · v0.2.2
 
 一个建立在 Three.js 之上的轻量级场景运行框架。仓库：https://github.com/soso454u/Selene-3D-EngineThree.js 负责渲染；Selene 负责场景注册、生命周期、资源引用、镜头、交互与可验证的状态。
 
@@ -36,10 +36,14 @@ src/
 examples/
   index.html        # 演示 UI
   packs.js          # 独立的农场/住宅资产及工厂，与核心分离
-  art.js, art/      # 水彩插画及贴图素材
+  art.js, art/      # 按画质选图、原画及 ready/ 预处理贴图
   vendor/           # 仅用于离线示例的 Three.js 与许可证
   server.js         # 开发预览服务
+tools/
+  build-art.js      # 离线拆图、透明边缘处理及 WebP 分档
 tests/
+  art.test.js       # 贴图选择、共享、失败重试和延迟释放
+  webgl.html        # 独立浏览器回归页
   engine.test.js    # SSF / 缓存 / 并发切换 / 生命周期
   terrain.test.js   # 地块接缝、材质注入、实例化、移动端预算
 ```
@@ -129,7 +133,7 @@ engine.dispose();
 - **材质**：`createWatercolorMaterial()` 在同一地表网格内混合原始水彩草地、泥土图层，而非叠加平面矩形。混合方式依赖 Three.js r160 的标准材质 shader chunks，升级 Three.js 前应复验实际浏览器编译。
 - **有机地块**：`createOrganicPatch()` 构造起伏边缘及多环地表；池塘与农田可按照地形高度贴合。
 - **植被**：大树继续使用原始水彩 2.5D 插画；小草、花卉以一类纹理一个 InstancedMesh 批量处理，为数百个植被减少独立 draw calls。交叉平面是有体积感的低成本近似，不是完整枝叶模型。
-- **按需贴图**：植物、作物、地表、建筑按 atlas 各自加载、共享；粗指针 auto/low 的派生纹理控制在 512px，desktop auto 768px，high 1024px。示例源 WebP 文件保留高分辨率供各档使用，不意味着网络下载体积也按比例减少。
+- **按需贴图**：场景包在请求前按对象类型和画质选择 WebP。农场使用 18 张，住宅只需要 1 张灌木图。草地、路径、泥土和池水使用原生镜像平铺，贴图边长分别按画质取 256、384、512px。水彩原图仅用于离线生成。
 - **性能面板**：示例提供 auto/low/high 画质、DPR、draw calls、三角形数量；这里只显示渲染统计，不声称已测得真实手机 FPS。
 - **接口**：SSF v1 保持不变；新增模块仅供可信场景包调用。引擎本身不加载任何农场资产，未引入新外部依赖。
 
@@ -157,7 +161,14 @@ engine.registerType('land', async ctx => {
 
 ## 性能优化参考
 
-维护者的优先级与参考仓库见 [docs/PERFORMANCE.md](docs/PERFORMANCE.md)。
+运行 `npm run dev` 后，可打开 [WebGL 回归页](http://127.0.0.1:4175/tests/webgl.html) 记录镜头运动、静置和反复切换场景的结果。测量方法、限制和本地记录见 [docs/PERFORMANCE.md](docs/PERFORMANCE.md)。
+
+示例已附带 `examples/art/ready/`，运行和测试无需安装图片工具。只有更换原画或修改预设时才需重建。在仓库根目录使用 Node.js 20.9+，执行以下命令，并将生成的 WebP 与预设一起保存。
+
+```sh
+npm install --no-save --package-lock=false sharp@0.35.6
+npm run build:art
+```
 
 ## 路线
 

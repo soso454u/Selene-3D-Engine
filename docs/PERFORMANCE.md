@@ -24,14 +24,47 @@ All of these are references, not dependencies already integrated. Before incorpo
 - Coarse-pointer auto profile: maximum DPR 1.35, 1.5 million pixel budget, derived textures up to 512px, animation-only target 30 FPS.
 - Native instanced vegetation, one batch per texture in the reference farm; deterministic terrain tile seams.
 - Adaptive DPR based on consecutive active render intervals and CPU submission time; no claim of hardware GPU timing.
-- Texture groups load only when requested. Source WebP remains compressed during download, but typically decodes to uncompressed texture pixels. Derived image downsizing is not a download-size reduction.
+- From v0.2.2 the example packs select prepared WebP files by object type and profile before downloading. The public engine remains independent of the example artwork.
 
 These are design/automated-test properties, not measured phone FPS.
+
+## Phase 1 · v0.2.2 watercolor assets
+
+The v0.2.1 farm decoded four full sheets (6,290,760 source pixels) on every quality setting. Desktop Chrome instrumentation counted 12 Canvas `getImageData` calls covering 3,145,728 pixels on farm auto, and 6 calls for the single houseplant in the room. The farm used 18 GPU textures, with two unused crop sprites still processed. This made image preparation a measurable target before changing terrain or splitting vegetation into more draw calls.
+
+The offline tool applies alpha cleanup before resizing, trims the sprites, skips unused crops and reuses identical size limits across profiles. The example uses `Image.decode()` and scoped Three.js textures. Ground maps use [Three.js r160 mirroring](https://github.com/mrdoob/three.js/blob/r160/src/renderers/webgl/WebGLTextures.js) with a repeat of two on both axes. The base and path maps use the same transformed UV. This stores one quadrant instead of four. The [glTF Transform offline encoding approach](https://gltf-transform.dev/modules/functions/functions/textureCompress) informed the development-only use of Sharp. No glTF runtime is involved.
+
+### Asset measurements
+
+Each row sums the selected files once from disk, before any browser caching. Bytes exclude scripts and request overhead. Pixel counts describe source image dimensions, not memory or GPU timing.
+
+| Scene and profile | v0.2.1 WebP bytes | v0.2.2 WebP bytes | v0.2.2 source pixels |
+|---|---:|---:|---:|
+| Farm low / coarse auto | 2,117,474 | 1,136,484 | 2,137,024 |
+| Farm desktop auto | 2,117,474 | 1,686,566 | 3,452,728 |
+| Farm high | 2,117,474 | 2,060,604 | 4,619,967 |
+| Room low / coarse auto | 751,200 | 42,616 | 44,800 |
+| Room desktop auto | 751,200 | 81,486 | 100,608 |
+
+The 47 variants add 3,802,284 bytes to the repository. Farm requests rise from 4 to 18 on a cold load. The pack starts those requests together and shares the shrub across farm and room. Test high-latency connections before claiming a faster first frame. A cancelled scene releases late arrivals through its scope, but an in-flight image request may still finish.
+
+### Browser regression
+
+Run `npm run dev` and visit `/tests/webgl.html`. For an iPhone, serve the same static files on a device-accessible test origin. The included server listens on loopback only. Keep the window fixed and foregrounded. Use the same quality and cache state for comparisons. The page runs 120 rotation/zoom steps, idles for 30 seconds and mounts, switches and unloads three times. It runs separately from the demo and player.
+
+Local Chrome 159 on macOS, Three.js r160, auto. Each row represents one run. The second row is desktop Chrome touch emulation.
+
+| CSS stage | DPR | Farm calls / triangles | Active rAF p50 / p95 | Extra idle renders | Remaining canvases |
+|---|---:|---:|---:|---:|---:|
+| 840 × 381 | 1.65 | 78 / 10,462 | 8.3 / 9.2 ms | 0 | 0 |
+| 366 × 464 touch | 1.35 | 78 / 7,966 | 8.3 / 9.2 ms | 0 | 0 |
+
+Across all six cycles, asset and renderer texture counts went from 18 in the farm to 1 in the room and 0 on unload. Renderer geometry count stayed at 1 after unload, also observed before this change. Desktop auto farm draw calls and triangles were unchanged. Canvas pixel reads during farm and room loading fell to zero. These checks do not prove complete GPU memory reclamation. The page reports `farmSubmitMs` from starting scene load to the callback after first render submission. This excludes engine creation and cannot establish when pixels became visible. Active intervals measure browser frame callbacks. No iPhone Safari, iOS PWA or desktop Safari measurements yet.
 
 ## Priority next steps
 
 1. **Baseline real devices** — test iPhone Safari / iOS PWA and desktop Chrome/Safari using the same camera route, quality setting and scene. Record first visible frame, p50/p95 active frame interval, calls, triangles, texture dimensions, context losses, and memory where available. No continuous debug overlay polling in production. Compare after repeated mount/load/unload, and make sure chat scrolling/streaming is unaffected.
-2. **Asset pipeline** — pre-split/alpha-clean/resize atlases during development; select a small variant before downloading. Avoid per-session full atlas processing on UI thread. Audit texture memory separate from compressed network bytes. Experiment with KTX2 for appropriate static assets with a high-quality fallback; inspect watercolors and alpha edge quality visually before adoption.
+2. **Asset pipeline** — compare request overhead on constrained networks and measure actual upload cost. Audit texture memory separately from compressed network bytes. Experiment with KTX2 only where measurements warrant it, retaining a high-quality fallback and inspecting painted edges.
 3. **Native spatial batching** — partition scattered plants by terrain chunk and material, skip meshes out of view, test chunk sizes. Keep original soft-painting tree sprites. Measure overdraw; add distance-based density/LOD only if scene scale requires it. The existing batch's conservative bounding sphere can render offscreen instances.
 4. **Improve scheduler** — distinguish input, intentional low-FPS animation and idle; compare stable windows rather than one frame. Preserve visible response to touch; never run hidden rAF loops. Avoid reallocation on repeated resize or no effective resolution change.
 5. **Heavy scenes only** — optional BVH for complex pickable mesh geometry, optimized GLB import, worker decoding when supported. No mandatory dependencies or host changes.
